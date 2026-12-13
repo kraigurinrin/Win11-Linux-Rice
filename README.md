@@ -1,6 +1,6 @@
 # Win11-Linux-Rice (Catppuccin Mocha)
 
-A complete, 1-click Windows 11 Linux-style tiling desktop setup based on [SleepyCatHey/Ultimate-Win11-Setup](https://github.com/SleepyCatHey/Ultimate-Win11-Setup), pre-configured with quality-of-life fixes and an instant **Linux ↔ Windows Mode Switcher**.
+A complete, 1-click Windows 11 Linux-style tiling desktop setup with Catppuccin Mocha theming, pre-configured quality-of-life fixes, and an instant **Linux ↔ Windows Mode Switcher**.
 
 ## 1-Click Install (Recommended)
 
