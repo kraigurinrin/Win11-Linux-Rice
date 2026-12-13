@@ -21,7 +21,7 @@ if (-not (Test-Path (Join-Path $sourceRoot 'GlazeWM\config.yaml'))) {
     $zipPath = Join-Path $env:TEMP 'Win11-Linux-Rice-main.zip'
     $extractDir = Join-Path $env:TEMP 'Win11-Linux-Rice-extract'
     if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force }
-    Invoke-WebRequest -Uri 'https://github.com/kraiggtr4sh/Win11-Linux-Rice/archive/refs/heads/main.zip' -OutFile $zipPath
+    Invoke-WebRequest -Uri 'https://github.com/kraigurinrin/Win11-Linux-Rice/archive/refs/heads/main.zip' -OutFile $zipPath
     Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
     $sourceRoot = Join-Path $extractDir 'Win11-Linux-Rice-main'
     $tempClone = $extractDir

@@ -4,7 +4,7 @@ A complete, 1-click Windows 11 Linux-style tiling desktop setup based on [Sleepy
 
 ## 1-Click Install (Recommended)
 
-1. Go to [**Releases**](https://github.com/kraiggtr4sh/Win11-Linux-Rice/releases/latest)
+1. Go to [**Releases**](https://github.com/kraigurinrin/Win11-Linux-Rice/releases/latest)
 2. Download **`Win11-Linux-Rice-Setup.exe`**
 3. Double-click it and accept the UAC prompt — it automatically:
    - Backs up your existing configs to `%USERPROFILE%\Win11-Linux-Rice-Backup-*`

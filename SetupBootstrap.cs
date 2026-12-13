@@ -25,7 +25,7 @@ static class SetupBootstrap
                 using (var wc = new WebClient())
                 {
                     wc.Headers.Add("User-Agent", "Win11-Linux-Rice-Setup");
-                    wc.DownloadFile("https://raw.githubusercontent.com/kraiggtr4sh/Win11-Linux-Rice/main/Setup.ps1", tempScript);
+                    wc.DownloadFile("https://raw.githubusercontent.com/kraigurinrin/Win11-Linux-Rice/main/Setup.ps1", tempScript);
                 }
                 scriptToRun = tempScript;
             }
