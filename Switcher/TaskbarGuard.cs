@@ -41,10 +41,20 @@ static class TaskbarGuard
         }
     }
 
+    private static bool IsRunning(string procName)
+    {
+        Process[] procs = Process.GetProcessesByName(procName);
+        bool running = procs.Length > 0;
+        for (int i = 0; i < procs.Length; i++)
+        {
+            try { procs[i].Dispose(); } catch { }
+        }
+        return running;
+    }
+
     private static bool IsLinuxModeRunning()
     {
-        return Process.GetProcessesByName("glazewm").Length > 0
-            || Process.GetProcessesByName("yasb").Length > 0;
+        return IsRunning("glazewm") || IsRunning("yasb");
     }
 
     [STAThread]
@@ -67,13 +77,13 @@ static class TaskbarGuard
                 else
                 {
                     idleChecks++;
-                    if (idleChecks >= 20) // ~3s after both GlazeWM & YASB stopped -> auto-restore taskbar
+                    if (idleChecks >= 9) // ~3.15s after both GlazeWM & YASB stopped -> auto-restore taskbar
                     {
                         SetTaskbarVisible(true);
                         return;
                     }
                 }
-                Thread.Sleep(150);
+                Thread.Sleep(350);
             }
         }
     }

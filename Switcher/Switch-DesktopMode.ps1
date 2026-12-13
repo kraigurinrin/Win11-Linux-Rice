@@ -2,12 +2,17 @@
 # PowerShell / Switch-DesktopMode.ps1 / Windows PowerShell 5.1 / GlazeWM + YASB + Flow Launcher + Taskbar
 param(
     [ValidateSet('Toggle', 'Linux', 'Windows')]
-    [string]$Mode = 'Toggle'
+    [string]$Mode = 'Toggle',
+    [switch]$Quiet
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
 
-Add-Type -TypeDefinition @"
+$helperDll = Join-Path $PSScriptRoot 'TaskbarHelper.dll'
+if (Test-Path $helperDll) {
+    Add-Type -Path $helperDll
+} else {
+    Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 
@@ -68,9 +73,11 @@ public static class TaskbarHelper {
     }
 }
 "@
+}
 
 function Show-Notification {
     param([string]$Title, [string]$Body)
+    if ($Quiet) { return }
     try {
         Add-Type -AssemblyName System.Windows.Forms
         $notify = New-Object System.Windows.Forms.NotifyIcon
@@ -103,11 +110,20 @@ if ($Mode -eq 'Toggle') {
 }
 
 if ($target -eq 'Linux') {
+    for ($i = 0; $i -lt 50 -and -not (Get-Process -Name 'explorer' -ErrorAction SilentlyContinue); $i++) {
+        Start-Sleep -Milliseconds 100
+    }
     [TaskbarHelper]::SetAutoHide($true)
     [TaskbarHelper]::SetVisible($false)
 
+    $startedGlaze = $false
     if ((Test-Path $glazeExe) -and -not (Get-Process -Name 'glazewm' -ErrorAction SilentlyContinue)) {
-        Start-Process -FilePath $glazeExe -ArgumentList 'start' -WindowStyle Hidden
+        if ($glazeExe -eq $glazeCli) {
+            Start-Process -FilePath $glazeExe -ArgumentList 'start' -WindowStyle Hidden
+        } else {
+            Start-Process -FilePath $glazeExe -WindowStyle Hidden
+        }
+        $startedGlaze = $true
     }
     if ((Test-Path $yasbExe) -and -not (Get-Process -Name 'yasb' -ErrorAction SilentlyContinue)) {
         Start-Process -FilePath $yasbExe
@@ -117,6 +133,17 @@ if ($target -eq 'Linux') {
     }
     if ((Test-Path $guardExe) -and -not (Get-Process -Name 'TaskbarGuard' -ErrorAction SilentlyContinue)) {
         Start-Process -FilePath $guardExe
+    }
+    if ($startedGlaze) {
+        Start-Sleep -Milliseconds 1500
+        if (-not (Get-Process -Name 'glazewm' -ErrorAction SilentlyContinue)) {
+            if ($glazeExe -eq $glazeCli) {
+                Start-Process -FilePath $glazeExe -ArgumentList 'start' -WindowStyle Hidden
+            } else {
+                Start-Process -FilePath $glazeExe -WindowStyle Hidden
+            }
+        }
+        [TaskbarHelper]::SetVisible($false)
     }
 
     Show-Notification -Title 'Desktop Mode: Linux' -Body 'GlazeWM + YASB + Flow Launcher active. Taskbar locked hidden.'

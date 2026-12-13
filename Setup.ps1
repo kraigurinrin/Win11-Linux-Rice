@@ -55,7 +55,14 @@ if ($IncludeOptionalApps) {
 }
 foreach ($pkg in $corePkgs) {
     Write-Host "  -> Installing $pkg"
-    winget install --id $pkg -e --source winget --accept-package-agreements --accept-source-agreements --silent | Out-Null
+    if ($pkg -eq 'glzr-io.glazewm') {
+        winget install --id $pkg --version 3.9.1 -e --source winget --accept-package-agreements --accept-source-agreements --silent --force | Out-Null
+    } else {
+        winget install --id $pkg -e --source winget --accept-package-agreements --accept-source-agreements --silent | Out-Null
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  WARN: $pkg install exited with code $LASTEXITCODE" -ForegroundColor DarkYellow
+    }
 }
 
 # Refresh PATH
@@ -130,6 +137,7 @@ $psDir = "$env:USERPROFILE\Documents\WindowsPowerShell"
 Backup-IfExists "$psDir\Microsoft.PowerShell_profile.ps1" 'PowerShell\Microsoft.PowerShell_profile.ps1'
 New-Item -ItemType Directory -Path $psDir -Force | Out-Null
 Copy-Item "$sourceRoot\PowerShell\Microsoft.PowerShell_profile.ps1" "$psDir\Microsoft.PowerShell_profile.ps1" -Force
+Unblock-File -Path "$psDir\Microsoft.PowerShell_profile.ps1" -ErrorAction SilentlyContinue
 $ep = Get-ExecutionPolicy -Scope CurrentUser
 if ($ep -eq 'Undefined' -or $ep -eq 'Restricted') { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force }
 
@@ -144,11 +152,16 @@ if (Test-Path $wtDir) {
 $flThemeDir = "$env:APPDATA\FlowLauncher\Themes"
 New-Item -ItemType Directory -Path $flThemeDir -Force | Out-Null
 Copy-Item "$sourceRoot\FlowLauncher\Catppuccin Mocha.xaml" "$flThemeDir\Catppuccin Mocha.xaml" -Force
-$flSettings = "$env:APPDATA\FlowLauncher\Settings\Settings.json"
+$flSettingsDir = "$env:APPDATA\FlowLauncher\Settings"
+$flSettings = "$flSettingsDir\Settings.json"
+Get-Process -Name 'Flow.Launcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 if (Test-Path $flSettings) {
     $flJson = Get-Content $flSettings -Raw | ConvertFrom-Json
     $flJson.Theme = 'Catppuccin Mocha'
     [IO.File]::WriteAllText($flSettings, ($flJson | ConvertTo-Json -Depth 10), $utf8NoBom)
+} else {
+    New-Item -ItemType Directory -Path $flSettingsDir -Force | Out-Null
+    [IO.File]::WriteAllText($flSettings, (@{ Theme = 'Catppuccin Mocha' } | ConvertTo-Json), $utf8NoBom)
 }
 
 # Cava & OBS
@@ -174,11 +187,18 @@ Write-Host "[6/7] Installing 1-Click Switcher & TaskbarGuard..." -ForegroundColo
 $switcherDir = "$env:USERPROFILE\.config\win11-linux-rice"
 New-Item -ItemType Directory -Path $switcherDir -Force | Out-Null
 Copy-Item "$sourceRoot\Switcher\Switch-DesktopMode.ps1" "$switcherDir\Switch-DesktopMode.ps1" -Force
+Unblock-File -Path "$switcherDir\Switch-DesktopMode.ps1" -ErrorAction SilentlyContinue
 Copy-Item "$sourceRoot\Switcher\TaskbarGuard.cs" "$switcherDir\TaskbarGuard.cs" -Force
+if (Test-Path "$sourceRoot\Switcher\TaskbarHelper.cs") {
+    Copy-Item "$sourceRoot\Switcher\TaskbarHelper.cs" "$switcherDir\TaskbarHelper.cs" -Force
+}
 
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (Test-Path $csc) {
     & $csc /nologo /target:winexe /optimize+ /out:"$switcherDir\TaskbarGuard.exe" "$switcherDir\TaskbarGuard.cs"
+    if (Test-Path "$switcherDir\TaskbarHelper.cs") {
+        & $csc /nologo /target:library /optimize+ /out:"$switcherDir\TaskbarHelper.dll" "$switcherDir\TaskbarHelper.cs"
+    }
 }
 
 $wsh = New-Object -ComObject WScript.Shell
@@ -196,12 +216,20 @@ foreach ($dir in @($desktop, $startMenu)) {
 
 if ($EnableStartup) {
     $startupLnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\Launch-Linux-Mode.lnk"
-    $sc2 = $wsh.CreateShortcut($startupLnk)
-    $sc2.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $sc2.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switcherDir\Switch-DesktopMode.ps1`" -Mode Linux"
-    $sc2.WorkingDirectory = $switcherDir
-    $sc2.IconLocation = "$env:SystemRoot\System32\shell32.dll,238"
-    $sc2.Save()
+    if (Test-Path $startupLnk) { Remove-Item $startupLnk -Force -ErrorAction SilentlyContinue }
+    try {
+        $act = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switcherDir\Switch-DesktopMode.ps1`" -Mode Linux -Quiet" -WorkingDirectory $switcherDir
+        $trg = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 1) -Priority 4 -MultipleInstances IgnoreNew
+        Register-ScheduledTask -TaskName 'Win11LinuxRiceBoot' -Action $act -Trigger $trg -Settings $set -Description "Instant logon launch for GlazeWM + YASB + Flow Launcher + TaskbarGuard" -Force | Out-Null
+    } catch {
+        $sc2 = $wsh.CreateShortcut($startupLnk)
+        $sc2.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+        $sc2.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switcherDir\Switch-DesktopMode.ps1`" -Mode Linux -Quiet"
+        $sc2.WorkingDirectory = $switcherDir
+        $sc2.IconLocation = "$env:SystemRoot\System32\shell32.dll,238"
+        $sc2.Save()
+    }
 }
 
 Write-Host "[7/7] Launching Linux Desktop Mode..." -ForegroundColor Yellow
